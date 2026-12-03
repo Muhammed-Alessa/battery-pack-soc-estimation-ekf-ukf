@@ -59,6 +59,7 @@ models/battery_soc_estimation_ekf_ukf.slx
 scripts/BatterySOCEstimationData.m
 scripts/compute_metrics.m
 scripts/run_all_tests.m
+scripts/check_plant_variants.m
 src/ekf_soc.m
 src/ukf_soc.m
 ```
@@ -104,6 +105,12 @@ run("scripts/run_all_tests.m")
 ```
 
 It sets up each test in memory, writes the figures and tables to `results/corrected_2026-12/`, and leaves the model file unchanged.
+
+To rerun the check of the battery-plant settings and the filter tuning (see "Where the EKF and UKF Errors Come From" in the README):
+
+```matlab
+run("scripts/check_plant_variants.m")
+```
 
 ## Expected Outputs
 
