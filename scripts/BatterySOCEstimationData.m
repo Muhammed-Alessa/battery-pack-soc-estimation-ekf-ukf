@@ -34,6 +34,8 @@ cell_area = 0.1019; % Cell area (m^2)
 h_conv    = 5;      % Heat transfer coefficient (W/(K*m^2))
 
 %% Kalman Filter
+% This section comes from the MathWorks example. The project's own EKF and
+% UKF do not use it: their settings are in src/ekf_soc.m and src/ukf_soc.m.
 Q    = [1e-4 0; 0 1e-4]; % Covariance of the process noise, Q
 R    = 0.7;              % Covariance of the measurement noise, R
 P0   = [1e-5 0; 0 1];    % Initial state error covariance, P0

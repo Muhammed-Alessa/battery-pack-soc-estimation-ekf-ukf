@@ -1,17 +1,14 @@
 %% Compute SOC Estimation Metrics (EKF + UKF + CC)
+% All signals are compared at the EKF's sample times (one per second). The
+% true SOC is interpolated there, because the solver also logs it at extra
+% time points (for example around the pulse edges), so comparing samples by
+% their index would compare different time instants.
 
-t = soc_true.Time;
-true_soc = soc_true.Data;
-ekf_soc_data = soc_ekf.Data;
-cc_soc_data = soc_cc.Data;
-ukf_soc_data = soc_ukf.Data;
-
-N = min([length(true_soc), length(ekf_soc_data), length(cc_soc_data), length(ukf_soc_data)]);
-true_soc = true_soc(1:N);
-ekf_soc_data = ekf_soc_data(1:N);
-cc_soc_data  = cc_soc_data(1:N);
-ukf_soc_data = ukf_soc_data(1:N);
-t = t(1:N);
+t = unique(soc_ekf.Time);
+true_soc     = on_grid(soc_true, t);
+ekf_soc_data = on_grid(soc_ekf,  t);
+cc_soc_data  = on_grid(soc_cc,   t);
+ukf_soc_data = on_grid(soc_ukf,  t);
 
 % RMSE
 rmse_ekf = sqrt(mean((ekf_soc_data - true_soc).^2));
@@ -61,3 +58,11 @@ xlabel('Time (s)'); ylabel('SOC Error (%)');
 legend('EKF Error', 'UKF Error', 'CC Error', 'Location', 'best');
 title('Estimation Error');
 grid on;
+
+%% Local function
+function y = on_grid(ts, t)
+% Value of timeseries ts at times t (repeated time points removed first)
+[tu, ia] = unique(ts.Time);
+d = squeeze(ts.Data);
+y = interp1(tu, d(ia), t, 'linear', 'extrap');
+end

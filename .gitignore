@@ -34,3 +34,6 @@ desktop.ini
 
 # Large generated output files
 *.mat
+
+# Run logs written by scripts/run_all_tests.m
+results/*/run_log.txt
