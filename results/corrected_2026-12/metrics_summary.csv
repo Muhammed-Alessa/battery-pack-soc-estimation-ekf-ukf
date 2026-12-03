@@ -1,0 +1,7 @@
+Test,Profile,EKF RMSE (%),UKF RMSE (%),CC RMSE (%),EKF Max Error (%),UKF Max Error (%),CC Max Error (%),EKF Convergence (s),UKF Convergence (s)
+T1,"Constant",0.53,0.32,0,1.08,0.65,0.01,NaN,NaN
+T2,"Constant, wrong initial SOC",0.59,0.4,30,5.69,5.66,30,4,4
+T3,"Pulse",0.51,0.29,0.13,0.66,0.62,0.22,NaN,NaN
+T4,"Pulse, wrong initial SOC",0.56,0.38,29.89,5.69,5.64,30,4,4
+T5,"Pulse + voltage noise",1.84,1.7,0.13,12.43,11.76,0.22,NaN,NaN
+T6,"Pulse + current bias",0.38,0.23,1.09,0.52,0.51,1.88,NaN,NaN

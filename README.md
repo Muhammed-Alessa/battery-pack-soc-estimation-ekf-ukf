@@ -110,7 +110,7 @@ The EKF and UKF use the same settings, written in `src/ekf_soc.m` and `src/ukf_s
 | Initial state covariance, P0     | diag(0.1, 1e-4)  |
 | Initial SOC, `SOC_init`          | 0.8              |
 
-Their OCV, R0 and R1 tables are the 20 °C (293 K) column of the battery plant's tables.
+Their OCV, R0, R1 and time-constant tables are the 20 °C (293 K) column of the battery plant's tables. Until December 2026, three values of the time-constant table were copied wrong (see [Corrections](#corrections-after-submission-december-2026)).
 
 ---
 
@@ -143,7 +143,7 @@ Phase delay: 0 s
 
 ## Test Scenarios
 
-The estimators were evaluated under six test scenarios.
+The estimators were evaluated under six test scenarios. The table shows the tests as submitted; the corrected runs of December 2026 change T5 and T6 (see [Corrections](#corrections-after-submission-december-2026)).
 
 | Test | Current Profile | Plant SOC₀ | EKF/UKF SOC₀ | CC SOC₀ | Disturbance                  |
 | ---- | --------------- | ---------: | -----------: | ------: | ---------------------------- |
@@ -165,7 +165,7 @@ Disturbance settings:
 * **Voltage sensor noise (T5):** a Band-Limited White Noise block adds noise to the measured terminal voltage seen by the EKF and UKF (noise power 1e-2, sample time 1 s, seed 1234), a standard deviation of about 0.1 V.
 * **Current sensor bias (T6):** a constant +0.1 A is added to the measured current seen by all three estimators.
 
-In T5 and T6, Coulomb Counting also starts from the wrong SOC (0.8), so its error in those two tests comes mostly from the start value, not from the disturbance (see [Limitations](#limitations)).
+In the submitted T5 and T6, Coulomb Counting also starts from the wrong SOC (0.8), so its error in those two tests comes mostly from the start value, not from the disturbance. The corrected runs start every estimator at 0.5.
 
 ### How to Set Up Each Test
 
@@ -177,7 +177,7 @@ In T5 and T6, Coulomb Counting also starts from the wrong SOC (0.8), so its erro
 | Voltage noise         | `Voltage sensor noise` connected to `Sum1`                                               | off  | off  |  off  |  off  |  on   |  off  |
 | Current bias          | `Current bias 0.1A` connected to `Sum`                                                   | off  | off  |  off  |  off  |  off  |  on   |
 
-The model file is saved with the pulse profile, a start SOC of 0.8, and both the voltage noise and the current bias connected. Set it up as above before running a test.
+The model file is saved with the pulse profile, a start SOC of 0.8, and both the voltage noise and the current bias connected. Set it up as above before running a test by hand. `scripts/run_all_tests.m` makes all of these settings itself, for the corrected test table, and leaves the model file unchanged.
 
 ---
 
@@ -235,7 +235,7 @@ EKF and UKF stay close to the true SOC because they correct their estimate with 
 
 ---
 
-## Performance Summary
+## Performance Summary (as Submitted)
 
 | Test | Profile                     | EKF RMSE (%) | UKF RMSE (%) | CC RMSE (%) | EKF Max Error (%) | UKF Max Error (%) | CC Max Error (%) | EKF Conv. (s) | UKF Conv. (s) |
 | ---- | --------------------------- | -----------: | -----------: | ----------: | ----------------: | ----------------: | ---------------: | ------------: | ------------: |
@@ -256,7 +256,7 @@ results/tables/metrics_summary.csv
 
 ## Key Findings
 
-The simulation results show that:
+The submitted results show the following. The corrected results in [Corrections](#corrections-after-submission-december-2026) support the same points, except that UKF now has a lower RMSE than EKF in all six tests, not five.
 
 * Coulomb Counting performs well only when the initial SOC is correct and there is no current sensor bias.
 * Coulomb Counting cannot correct a wrong initial SOC because it is an open-loop method.
@@ -264,6 +264,44 @@ The simulation results show that:
 * With a wrong initial SOC (T2 and T4 to T6), EKF and UKF keep the RMSE at about 1.5% or less, while Coulomb Counting stays near 30%.
 * UKF gives a lower RMSE than EKF in five of the six tests; in T5 the two are equal within 0.01%.
 * A +0.1 A current sensor bias makes the Coulomb Counting error grow with time, by about 2% of SOC over 2000 s in T6.
+
+---
+
+## Corrections After Submission (December 2026)
+
+The results above are the ones submitted with the project. A check in December 2026 found three problems in the model and the tests and one in the metrics script. All four were fixed, and all six tests were rerun with `scripts/run_all_tests.m` in MATLAB R2023b (Update 3). The new figures and tables, for all six tests, are in `results/corrected_2026-12/`.
+
+What was fixed:
+
+1. **Battery start SOC.** In the saved model, the battery block did not apply its initial SOC (`initialSOC = 0.5`): the Specify box of its initial SOC target was off, so a run of the saved file started with a full battery. The submitted figures show the true SOC starting at 0.5, so the submitted runs were not affected, only the saved file. The box is now on, and every run starts at SOC 0.5.
+2. **Time-constant table of the EKF and UKF.** Three values of `tau_bp` were copied wrong from the battery's 20 °C table: at SOC 0.25, 0.5 and 0.75 the code had 29, 77 and 33 s instead of 105, 29 and 77 s. They now match the battery. This error was in the submitted runs: in T1, which the other fixes do not change, the EKF and UKF RMSE fall from 0.80% and 0.74% to 0.53% and 0.32%.
+3. **T5 and T6.** Every estimator now starts from the true SOC (0.5), so each disturbance is tested on its own.
+4. **Metrics.** The estimates are now compared with the true SOC at the same time instants. The solver logs the true SOC at extra time points around the pulse edges (2202 samples against 2001 in the pulse tests), so comparing samples by their position compared values at different times. `scripts/compute_metrics.m` and `scripts/run_all_tests.m` now interpolate the true SOC at the estimators' sample times.
+
+| Test | Profile                     | EKF RMSE (%) | UKF RMSE (%) | CC RMSE (%) | EKF Max Error (%) | UKF Max Error (%) | CC Max Error (%) | EKF Conv. (s) | UKF Conv. (s) |
+| ---- | --------------------------- | -----------: | -----------: | ----------: | ----------------: | ----------------: | ---------------: | ------------: | ------------: |
+| T1   | Constant                    |         0.53 |         0.32 |        0.00 |              1.08 |              0.65 |             0.01 |             - |             - |
+| T2   | Constant, wrong initial SOC |         0.59 |         0.40 |       30.00 |              5.69 |              5.66 |            30.00 |           4.0 |           4.0 |
+| T3   | Pulse                       |         0.51 |         0.29 |        0.13 |              0.66 |              0.62 |             0.22 |             - |             - |
+| T4   | Pulse, wrong initial SOC    |         0.56 |         0.38 |       29.89 |              5.69 |              5.64 |            30.00 |           4.0 |           4.0 |
+| T5   | Pulse + voltage noise       |         1.84 |         1.70 |        0.13 |             12.43 |             11.76 |             0.22 |             - |             - |
+| T6   | Pulse + current bias        |         0.38 |         0.23 |        1.09 |              0.52 |              0.51 |             1.88 |             - |             - |
+
+What the corrected results show:
+
+* UKF gives a lower RMSE than EKF in all six tests.
+* With a wrong initial SOC (T2 and T4), EKF and UKF come within 2% of the true SOC in 4 s, while Coulomb Counting keeps its 30% offset.
+* Voltage noise of about 0.1 V (T5) raises the EKF and UKF RMSE to 1.84% and 1.70%, with errors up to about 12% in the first seconds; after that, their estimates wander by a few percent around the true SOC. Coulomb Counting does not use the voltage, so the noise does not affect it.
+* A +0.1 A current sensor bias (T6) makes the Coulomb Counting error grow to 1.88% over 2000 s, while EKF and UKF stay within about 0.5% because the terminal voltage keeps correcting them.
+* In the pulse tests, Coulomb Counting has a small error (0.13% RMSE, 0.22% at most) even with no disturbance. The likely reason: the pulse lasts 33% of 30 s, which is 9.9 s, so it ends between the estimator's 1 s samples and each pulse is counted about 0.1 s too long. Over the 67 pulses of a run, that is about 20 A·s, or 0.2% of the 2.65 Ah capacity.
+
+### T5 (corrected): Pulse Current with Voltage Sensor Noise
+
+![T5 corrected](results/corrected_2026-12/T5_pulse_voltage_noise.jpg)
+
+### T6 (corrected): Pulse Current with Current Sensor Bias
+
+![T6 corrected](results/corrected_2026-12/T6_pulse_current_bias.jpg)
 
 ---
 
@@ -281,7 +319,8 @@ battery-soc-estimation-ekf-ukf/
 │
 ├── scripts/
 │   ├── BatterySOCEstimationData.m
-│   └── compute_metrics.m
+│   ├── compute_metrics.m
+│   └── run_all_tests.m
 │
 ├── src/
 │   ├── ekf_soc.m
@@ -305,7 +344,12 @@ battery-soc-estimation-ekf-ukf/
     │   ├── T5_pulse_voltage_noise.jpg
     │   └── T6_pulse_current_bias.jpg
     │
-    └── tables/
+    ├── tables/
+    │   ├── test_scenarios.csv
+    │   └── metrics_summary.csv
+    │
+    └── corrected_2026-12/
+        ├── T1_constant_matched_initial_soc.jpg ... T6_pulse_current_bias.jpg
         ├── test_scenarios.csv
         └── metrics_summary.csv
 ```
@@ -318,7 +362,11 @@ battery-soc-estimation-ekf-ukf/
 
 2. Clone or download this repository.
 
-3. Add the repository folder to the MATLAB path.
+3. In MATLAB, go to the repository folder and add it to the MATLAB path with its subfolders (the model loads `scripts/BatterySOCEstimationData.m` when it opens):
+
+```matlab
+addpath(genpath(pwd))
+```
 
 4. Run the battery parameter setup script:
 
@@ -351,6 +399,8 @@ The script calculates:
 * EKF convergence time
 * UKF convergence time
 
+To run all six tests at once, run `scripts/run_all_tests.m` instead. It sets up each test in memory, writes the figures and tables to `results/corrected_2026-12/`, and leaves the model file unchanged.
+
 ---
 
 ## Requirements
@@ -365,7 +415,7 @@ Recommended software:
 * Simscape Electrical
 * Simscape Battery (for the Coulomb Counting estimator block)
 
-The model was saved in MATLAB R2023b (Update 3).
+The model was saved in MATLAB R2023b (Update 3), and the corrected results were produced with that release.
 
 ---
 
@@ -384,9 +434,9 @@ The EKF and UKF implementations were added as custom MATLAB Function blocks for 
 * Thermal effects are not deeply analyzed.
 * Aging effects are only represented indirectly through disturbance and robustness testing.
 * The estimator parameters are fixed and not adapted online.
-* The EKF and UKF use the plant's own OCV, R0 and R1 tables, so the model mismatch is small and the results are close to best-case. Together with the tuning (a large initial covariance P0 against a small R), this is why a 30% initial SOC error is corrected within 3 to 4 s.
-* In T5 and T6, Coulomb Counting starts from the wrong SOC, so those two tests do not isolate the effect of the disturbance on it. A rerun of both with a correct start is the next step.
-* The initial SOC of the EKF and UKF (`SOC_init`) is set inside their code, so changing a test means editing both MATLAB Function blocks.
+* The EKF and UKF use the battery plant's own tables (OCV, R0, R1 and time constants), so the model mismatch is small and the results are close to best-case. Together with the tuning (a large initial covariance P0 against a small R), this is why a 30% initial SOC error is corrected within about 4 s.
+* In the submitted T5 and T6, Coulomb Counting started from the wrong SOC, so those two tests did not isolate the disturbance; the corrected runs fix this.
+* The initial SOC of the EKF and UKF (`SOC_init`) is set inside their code, so changing a test by hand means editing both MATLAB Function blocks; `scripts/run_all_tests.m` does this automatically.
 
 ---
 
@@ -396,6 +446,7 @@ Possible future improvements include:
 
 * Validate the estimators using experimental battery data.
 * Add temperature-dependent SOC estimation.
+* Tune the process and measurement noise (Q and R) for noisy voltage measurements, so the EKF and UKF follow less of the noise seen in T5.
 * Test adaptive EKF and adaptive UKF methods.
 * Add online parameter estimation for R0, R1, and C1.
 * Implement the estimator on a microcontroller.

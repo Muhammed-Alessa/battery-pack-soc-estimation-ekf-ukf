@@ -58,6 +58,7 @@ Make sure the following files and folders exist in the repository:
 models/battery_soc_estimation_ekf_ukf.slx
 scripts/BatterySOCEstimationData.m
 scripts/compute_metrics.m
+scripts/run_all_tests.m
 src/ekf_soc.m
 src/ukf_soc.m
 ```
@@ -68,7 +69,11 @@ src/ukf_soc.m
 
 2. Clone or download this repository.
 
-3. Add the repository folder to the MATLAB path.
+3. In MATLAB, go to the repository folder and add it to the MATLAB path with its subfolders (the model loads `scripts/BatterySOCEstimationData.m` when it opens):
+
+```matlab
+addpath(genpath(pwd))
+```
 
 4. Run the battery parameter setup script:
 
@@ -91,6 +96,14 @@ open_system("models/battery_soc_estimation_ekf_ukf.slx")
 ```matlab
 run("scripts/compute_metrics.m")
 ```
+
+To run all six tests at once instead, run:
+
+```matlab
+run("scripts/run_all_tests.m")
+```
+
+It sets up each test in memory, writes the figures and tables to `results/corrected_2026-12/`, and leaves the model file unchanged.
 
 ## Expected Outputs
 
@@ -152,7 +165,7 @@ If the Simulink model does not run, check the following:
 
 1. Make sure Simscape, Simscape Electrical and Simscape Battery are installed.
 2. Make sure `BatterySOCEstimationData.m` was run before the simulation.
-3. Make sure the repository folder is added to the MATLAB path.
+3. Make sure the repository folder and its subfolders are on the MATLAB path.
 4. Make sure the output signal names match the names used in `compute_metrics.m`.
 5. Make sure the Simulink model file path matches the path written in the README.
 
