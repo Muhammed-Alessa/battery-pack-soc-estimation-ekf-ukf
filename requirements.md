@@ -10,12 +10,11 @@ The following software is required to run the Simulink model and MATLAB scripts:
 - Simulink
 - Simscape
 - Simscape Electrical
+- Simscape Battery (the Coulomb Counting estimator is its SOC Estimator (Coulomb Counting, Variable Capacity) block)
 
 ## Recommended MATLAB Version
 
-The project should run on recent MATLAB releases that support Simscape Electrical battery modeling and MATLAB Function blocks.
-
-The project was developed and tested using a MATLAB/Simulink environment with Simscape Electrical.
+The model was saved in MATLAB R2023b (Update 3). The SOC Estimator (Coulomb Counting, Variable Capacity) block it uses is available in Simscape Battery from R2023a.
 
 Recommended version:
 
@@ -32,6 +31,7 @@ MATLAB
 Simulink
 Simscape
 Simscape Electrical
+Simscape Battery
 ```
 
 ## Optional MATLAB Products
@@ -43,14 +43,12 @@ Control System Toolbox
 Signal Processing Toolbox
 MATLAB Coder
 Embedded Coder
-Simscape Battery
 ```
 
 Notes:
 
 - Control System Toolbox can be useful for control and estimation analysis.
 - MATLAB Coder and Embedded Coder are useful only if the estimator is later prepared for embedded implementation.
-- Simscape Battery is optional because the current project uses a Simscape Electrical table-based battery model.
 
 ## Project Files Needed to Run
 
@@ -60,8 +58,8 @@ Make sure the following files and folders exist in the repository:
 models/battery_soc_estimation_ekf_ukf.slx
 scripts/BatterySOCEstimationData.m
 scripts/compute_metrics.m
-src/estimators/ekf_soc.m
-src/estimators/ukf_soc.m
+src/ekf_soc.m
+src/ukf_soc.m
 ```
 
 ## How to Run the Project
@@ -84,9 +82,11 @@ run("scripts/BatterySOCEstimationData.m")
 open_system("models/battery_soc_estimation_ekf_ukf.slx")
 ```
 
-6. Run the simulation from Simulink.
+6. Set up the test you want to run (see "How to Set Up Each Test" in the README).
 
-7. After the simulation finishes, run the metrics script:
+7. Run the simulation from Simulink.
+
+8. After the simulation finishes, run the metrics script:
 
 ```matlab
 run("scripts/compute_metrics.m")
@@ -143,14 +143,14 @@ A stronger computer is recommended for smoother Simulink and Simscape simulation
 - No physical battery hardware is required.
 - No external dataset is required for the basic simulation.
 - The EKF and UKF estimators are implemented inside MATLAB Function blocks in the Simulink model.
-- Readable copies of the EKF and UKF code are provided in `src/estimators/`.
+- Readable copies of the EKF and UKF code are provided in `src/`.
 - The battery parameter script should be run before starting the simulation.
 
 ## Troubleshooting
 
 If the Simulink model does not run, check the following:
 
-1. Make sure Simscape and Simscape Electrical are installed.
+1. Make sure Simscape, Simscape Electrical and Simscape Battery are installed.
 2. Make sure `BatterySOCEstimationData.m` was run before the simulation.
 3. Make sure the repository folder is added to the MATLAB path.
 4. Make sure the output signal names match the names used in `compute_metrics.m`.

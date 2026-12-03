@@ -6,7 +6,7 @@ This repository contains a MATLAB/Simulink graduation project for lithium-ion ba
 * Extended Kalman Filter (EKF)
 * Unscented Kalman Filter (UKF)
 
-The project compares the accuracy and robustness of the three estimators using a first-order Thevenin equivalent circuit battery model. The model is parameterized for a Panasonic UR18650ZTA lithium-ion cell and tested under different current profiles, initial SOC errors, voltage sensor noise, and current sensor bias.
+The project compares the accuracy and robustness of the three estimators on a single lithium-ion cell, using a first-order Thevenin equivalent circuit battery model. The model is parameterized for a Panasonic UR18650ZTA cell and tested under different current profiles, initial SOC errors, voltage sensor noise, and current sensor bias.
 
 ---
 
@@ -67,7 +67,8 @@ The parameter file includes:
 * R1 table
 * Time constant table
 * Cell capacity
-* Kalman filter tuning values
+
+The file also has a Kalman filter section (`Q`, `R`, `P0`, `SOC0`) kept from the MathWorks example it is based on. The project's own EKF and UKF do not use these values; their settings are written in their code (see [Estimator Settings](#estimator-settings)).
 
 ---
 
@@ -75,11 +76,13 @@ The parameter file includes:
 
 The project was implemented in MATLAB/Simulink using a physical battery plant and estimator blocks.
 
-The EKF and UKF estimators are implemented using MATLAB Function blocks. Readable copies of the estimator code are provided in:
+The EKF and UKF estimators are implemented using MATLAB Function blocks. Readable copies of the estimator code, identical to the code inside the model, are provided in:
 
 ```text
-src/estimators/
+src/
 ```
+
+The Coulomb Counting estimator is the **SOC Estimator (Coulomb Counting, Variable Capacity)** block from Simscape Battery.
 
 ### EKF Simulink Model
 
@@ -92,6 +95,22 @@ src/estimators/
 ### Coulomb Counting Simulink Model
 
 ![Coulomb Counting Simulink Model](docs/images/model_coulomb_counting.png)
+
+---
+
+## Estimator Settings
+
+The EKF and UKF use the same settings, written in `src/ekf_soc.m` and `src/ukf_soc.m` and in the matching MATLAB Function blocks:
+
+| Setting                          | Value            |
+| -------------------------------- | ---------------- |
+| Sample time                      | 1 s              |
+| Process noise covariance, Q      | diag(1e-5, 1e-5) |
+| Measurement noise covariance, R  | 0.01 V²          |
+| Initial state covariance, P0     | diag(0.1, 1e-4)  |
+| Initial SOC, `SOC_init`          | 0.8              |
+
+Their OCV, R0 and R1 tables are the 20 °C (293 K) column of the battery plant's tables.
 
 ---
 
@@ -140,6 +159,25 @@ The CSV version of this table is available at:
 ```text
 results/tables/test_scenarios.csv
 ```
+
+Disturbance settings:
+
+* **Voltage sensor noise (T5):** a Band-Limited White Noise block adds noise to the measured terminal voltage seen by the EKF and UKF (noise power 1e-2, sample time 1 s, seed 1234), a standard deviation of about 0.1 V.
+* **Current sensor bias (T6):** a constant +0.1 A is added to the measured current seen by all three estimators.
+
+In T5 and T6, Coulomb Counting also starts from the wrong SOC (0.8), so its error in those two tests comes mostly from the start value, not from the disturbance (see [Limitations](#limitations)).
+
+### How to Set Up Each Test
+
+| Setting               | Where in the model                                                                       |  T1  |  T2  |  T3   |  T4   |  T5   |  T6   |
+| --------------------- | ---------------------------------------------------------------------------------------- | :--: | :--: | :---: | :---: | :---: | :---: |
+| Current profile       | `Current profile1` subsystem: connect `Current value` (2 A) or the pulse generator to its output | 2 A  | 2 A  | Pulse | Pulse | Pulse | Pulse |
+| CC start SOC          | `Initial_SOC` block                                                                      | 0.5  | 0.8  |  0.5  |  0.8  |  0.8  |  0.8  |
+| EKF and UKF start SOC | `SOC_init` in both MATLAB Function blocks                                                | 0.5  | 0.8  |  0.5  |  0.8  |  0.8  |  0.8  |
+| Voltage noise         | `Voltage sensor noise` connected to `Sum1`                                               | off  | off  |  off  |  off  |  on   |  off  |
+| Current bias          | `Current bias 0.1A` connected to `Sum`                                                   | off  | off  |  off  |  off  |  off  |  on   |
+
+The model file is saved with the pulse profile, a start SOC of 0.8, and both the voltage noise and the current bias connected. Set it up as above before running a test.
 
 ---
 
@@ -191,7 +229,7 @@ This test evaluates estimator robustness when voltage measurement noise is added
 
 This test evaluates estimator robustness when a +0.1 A current sensor bias is added.
 
-Coulomb Counting accumulates current measurement error over time, while EKF and UKF maintain better performance because they use terminal voltage feedback.
+EKF and UKF stay close to the true SOC because they correct their estimate with the terminal voltage. Coulomb Counting has no such correction, so the bias error builds up over time: by the end of the 2000 s run it adds about 2% to the 30% error it started with (32.08% maximum error, against 30.00% in T4).
 
 ![T6 Result](results/figures/T6_pulse_current_bias.jpg)
 
@@ -221,11 +259,11 @@ results/tables/metrics_summary.csv
 The simulation results show that:
 
 * Coulomb Counting performs well only when the initial SOC is correct and there is no current sensor bias.
-* Coulomb Counting cannot correct wrong initial SOC because it is an open-loop method.
-* EKF and UKF can correct wrong initial SOC using terminal voltage feedback.
-* EKF and UKF strongly outperform Coulomb Counting under realistic disturbances.
-* UKF generally gives lower RMSE than EKF in most scenarios.
-* Current sensor bias has a major effect on Coulomb Counting because the error accumulates over time.
+* Coulomb Counting cannot correct a wrong initial SOC because it is an open-loop method.
+* EKF and UKF correct a wrong initial SOC using terminal voltage feedback: in T2, T4 and T6 they come within 2% of the true SOC in 3 to 4 s (see [Limitations](#limitations) for why this is fast).
+* With a wrong initial SOC (T2 and T4 to T6), EKF and UKF keep the RMSE at about 1.5% or less, while Coulomb Counting stays near 30%.
+* UKF gives a lower RMSE than EKF in five of the six tests; in T5 the two are equal within 0.01%.
+* A +0.1 A current sensor bias makes the Coulomb Counting error grow with time, by about 2% of SOC over 2000 s in T6.
 
 ---
 
@@ -246,9 +284,8 @@ battery-soc-estimation-ekf-ukf/
 │   └── compute_metrics.m
 │
 ├── src/
-│   └── estimators/
-│       ├── ekf_soc.m
-│       └── ukf_soc.m
+│   ├── ekf_soc.m
+│   └── ukf_soc.m
 │
 ├── docs/
 │   └── images/
@@ -261,12 +298,12 @@ battery-soc-estimation-ekf-ukf/
 │
 └── results/
     ├── figures/
-    │   ├── T1_constant_matched_initial_soc.png
-    │   ├── T2_constant_wrong_initial_soc.png
-    │   ├── T3_pulse_matched_initial_soc.png
-    │   ├── T4_pulse_wrong_initial_soc.png
-    │   ├── T5_pulse_voltage_noise.png
-    │   └── T6_pulse_current_bias.png
+    │   ├── T1_constant_matched_initial_soc.jpg
+    │   ├── T2_constant_wrong_initial_soc.jpg
+    │   ├── T3_pulse_matched_initial_soc.jpg
+    │   ├── T4_pulse_wrong_initial_soc.jpg
+    │   ├── T5_pulse_voltage_noise.jpg
+    │   └── T6_pulse_current_bias.jpg
     │
     └── tables/
         ├── test_scenarios.csv
@@ -295,9 +332,11 @@ run("scripts/BatterySOCEstimationData.m")
 open_system("models/battery_soc_estimation_ekf_ukf.slx")
 ```
 
-6. Run the simulation from Simulink.
+6. Set up the test you want to run (see [How to Set Up Each Test](#how-to-set-up-each-test)).
 
-7. After the simulation finishes, run the metrics script:
+7. Run the simulation from Simulink.
+
+8. After the simulation finishes, run the metrics script:
 
 ```matlab
 run("scripts/compute_metrics.m")
@@ -324,8 +363,9 @@ Recommended software:
 * Simulink
 * Simscape
 * Simscape Electrical
+* Simscape Battery (for the Coulomb Counting estimator block)
 
-The project was tested on a MATLAB/Simulink environment with a Simscape Electrical battery model.
+The model was saved in MATLAB R2023b (Update 3).
 
 ---
 
@@ -344,6 +384,9 @@ The EKF and UKF implementations were added as custom MATLAB Function blocks for 
 * Thermal effects are not deeply analyzed.
 * Aging effects are only represented indirectly through disturbance and robustness testing.
 * The estimator parameters are fixed and not adapted online.
+* The EKF and UKF use the plant's own OCV, R0 and R1 tables, so the model mismatch is small and the results are close to best-case. Together with the tuning (a large initial covariance P0 against a small R), this is why a 30% initial SOC error is corrected within 3 to 4 s.
+* In T5 and T6, Coulomb Counting starts from the wrong SOC, so those two tests do not isolate the effect of the disturbance on it. A rerun of both with a correct start is the next step.
+* The initial SOC of the EKF and UKF (`SOC_init`) is set inside their code, so changing a test means editing both MATLAB Function blocks.
 
 ---
 
